@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>水墨弦琴</title>
 <style>
   html, body { margin:0; height:100%; overflow:hidden; background:#efe7d6; color:#2a2520;
@@ -37,6 +37,27 @@
   #syl .sylRow b { color:#a8261c; white-space:nowrap; }
   #syl .how { font-size:14px; color:#4a4038; padding-left:1em; }
   #syl .sylSrc { font-size:12.5px; color:#5a5048; margin:10px 0 0; line-height:1.5; }
+  .brief { display:none; }
+  #bLesson { display:none; position:fixed; z-index:4; padding:0; font-size:13px; }
+  @media (max-width: 1100px) {
+    h1 { font-size:32px; letter-spacing:.2em; margin:0 0 8px; }
+    ul { font-size:15px; line-height:1.7; padding-left:18px; }
+    button, a.btn { font-size:13px; padding:5px 8px; }
+    .long { display:none; } .brief { display:inline; }
+    #bar { left:6px; right:6px; bottom:max(6px, env(safe-area-inset-bottom, 0px)); gap:4px; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch;
+      background:#efe7d6f2; border-radius:4px; padding:4px; }
+    #tools { left:6px; right:6px; top:max(4px, env(safe-area-inset-top, 0px)); gap:4px; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch;
+      background:#efe7d6f2; border-radius:4px; padding:3px 4px; }
+    #tools button, #tools label, #tools .sw, #tools .sep, #bar > button, #bar > a, #bar > span { flex-shrink:0; }
+    #tools button { padding:4px 8px; }
+    #tools .sw { width:24px; height:24px; }
+    #tools input { width:72px; }
+    #tools label { padding:2px 6px; font-size:13px; }
+    #info { font-size:12px; margin-left:8px; }
+    #bar > button, #bar > a, #bar > span { order:10; } #bar > #bPlay { order:1; } #bar > #bExample { order:2; } #bar > #bSyl { order:3; } #bar > #bRemove { order:4; } #bar > #bPace { order:5; } #bar > #info { order:20; }
+    #syl { left:8px; right:8px; width:auto; top:max(8px, env(safe-area-inset-top, 0px)) !important; bottom:max(8px, env(safe-area-inset-bottom, 0px)); max-height:none !important; z-index:8; background:#f7f1e4; }
+    #bLesson { display:block; }
+  }
 </style>
 </head>
 <body>
@@ -57,20 +78,21 @@
   <div id="msg"></div>
 </div></div>
 <div id="syl" hidden></div>
+<button id="bLesson" hidden type="button">展開</button>
 <div id="tools"></div>
-<div id="bar">  <button id="bImage">🖼 匯入圖片 (O)</button>
-  <button id="bExample">🏞 山水範例 (Y)</button>
-  <button id="bSyl" hidden>📖 課綱對應</button>
-  <button id="bRemove" hidden>移除圖片</button>
+<div id="bar">  <button id="bImage">🖼 <span class="long">匯入圖片 (O)</span><span class="brief">匯入</span></button>
+  <button id="bExample">🏞 <span class="long">山水範例 (Y)</span><span class="brief">山水範例</span></button>
+  <button id="bSyl" hidden>📖 <span class="long">課綱對應</span><span class="brief">課綱</span></button>
+  <button id="bRemove" hidden><span class="long">移除圖片</span><span class="brief">移除</span></button>
   <input id="file" type="file" accept="image/*" hidden>
   <button id="bPlay">♪ 聽畫 (P)</button>
   <button id="bPace">速度：中</button>
   <button id="bPaper">紙：宣紙 (G)</button>
   <button id="bTone">音色：散泛相和 (H)</button>
-  <button id="bUndo">收一筆 (Z)</button>
-  <button id="bClear">洗紙 (C)</button>
-  <button id="bCam">鏡中影 (V)</button>
-  <button id="bSave">蓋印存圖</button>
+  <button id="bUndo"><span class="long">收一筆 (Z)</span><span class="brief">收一筆</span></button>
+  <button id="bClear"><span class="long">洗紙 (C)</span><span class="brief">洗紙</span></button>
+  <button id="bCam"><span class="long">鏡中影 (V)</span><span class="brief">鏡中影</span></button>
+  <button id="bSave"><span class="long">蓋印存圖</span><span class="brief">存圖</span></button>
   <span id="info"></span>
 </div>
 
@@ -87,6 +109,9 @@ const INKS = [{ name:'濃墨', rgb:'22,18,16', alpha:1 }, { name:'淡墨', rgb:'
   { name:'赭石', rgb:'140,74,36', alpha:.75 }, { name:'朱砂', rgb:'176,40,30', alpha:.85 }, { name:'花綠', rgb:'66,112,62', alpha:.75 }];
 const TOOLS = [['brush','毛筆','b'], ['line','勾線','l'], ['cun','皴筆','u'], ['dots','點葉','d'], ['needle','松針','t'], ['flat','排筆','f'], ['wash','渲染','w'], ['splash','潑墨','s'], ['plum','梅花','m'], ['bamboo','竹葉','k'], ['seal','印章','n'], ['erase','擦筆','e']];
 let tool = 'brush', size = 1;
+const NARROW = 1100, LESSON_STRIP = 86;
+const narrow = () => innerWidth <= NARROW;
+let lessonOpen = false;
 const query = new URLSearchParams(location.search);
 const history = [];
 const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
@@ -532,7 +557,7 @@ function columnNotes(x, width) {
 }
 function fitPicture() {
   if (!picture) return;
-  const top = ($('tools').offsetHeight || 40) + 24, bottom = ($('bar').offsetHeight || 60) + 28, aw = W - 40, ah = Math.max(100, H - top - bottom);
+  const slim = narrow(), top = ($('tools').offsetHeight || 40) + (slim ? 8 : 24), bottom = ($('bar').offsetHeight || 60) + (slim ? 8 : 28) + (picture.example && slim ? LESSON_STRIP : 0), aw = W - (slim ? 16 : 40), ah = Math.max(80, H - top - bottom);
   const k = Math.min(aw / picture.bitmap.width, ah / picture.bitmap.height);
   const w = picture.bitmap.width * k, h = picture.bitmap.height * k;
   picture.rect = { x:(W - w) / 2, y:top + (ah - h) / 2, w, h };
@@ -852,7 +877,7 @@ function loadExample(i = 0) {
   loadId++; scan = null; if (!running) enter(); releasePens();
   ex.beatList = exampleBeats(ex).list;
   picture = { bitmap:ex.art, data:ex.data, rect:null, steps, span:ex.span, name:`山水範例《${ex.song}》`, example:ex };
-  fitPicture(); $('bRemove').hidden = false;
+  fitPicture(); $('bRemove').hidden = false; if (typeof syncChrome === 'function') syncChrome();
   flash(`已展開山水範例《${ex.song}》（主旋律＋五聲和聲），按「聽畫」聆聽。`);
 }
 
@@ -861,21 +886,52 @@ const JIANPU = { 48:['1', -1], 50:['2', -1], 52:['3', -1], 55:['5', -1], 57:['6'
 const INTERVALS = { 5:['純四度', '四度'], 7:['純五度', '五度'], 12:['八度', '八度'] };
 const LESSON = ['訣竅：畫面越高，音越高，由低到高是宮商角徵羽（五聲音階）；', '同一時間的濃墨隔成純四度、純五度或八度，聽起來才和諧。'];
 const LESSON_FONT = '"DFKai-SB","BiauKai","KaiTi","Noto Serif TC","Noto Serif CJK TC",serif';
+function placeLessonBtn(x, y, w, h, label) {
+  const b = $('bLesson');
+  const show = narrow() && picture?.example;
+  b.hidden = !show; if (!show) return;
+  b.textContent = label;
+  b.style.left = Math.round(x) + 'px'; b.style.top = Math.round(y) + 'px'; b.style.width = Math.round(w) + 'px'; b.style.height = Math.round(h) + 'px';
+}
 function drawLesson(c) {
-  const ex = picture.example, r = picture.rect, beats = ex.beatList, u = Math.max(.8, Math.min(1.15, r.w / 1150)), pad = 12 * u;
-  const pw = Math.min(r.w - 16, 700 * u), ph = 212 * u, px = r.x + (r.w - pw) / 2, py = r.y + r.h - ph - 10 * u;
+  const ex = picture.example, r = picture.rect, beats = ex.beatList;
+  const slim = narrow(), compact = slim && !lessonOpen;
+  const barH = ($('bar').offsetHeight || 40) + 6;
   const cur = scan ? beats.findIndex(b => scan.index >= b.col && scan.index < b.col + b.len) : -1, now = beats[cur];
+  const ink = '#2a2520', red = '#a8261c';
   c.save();
-  c.fillStyle = 'rgba(247,241,228,.93)'; c.fillRect(px, py, pw, ph); c.strokeStyle = 'rgba(42,37,32,.55)'; c.lineWidth = 1.5; c.strokeRect(px, py, pw, ph);
   c.textBaseline = 'middle'; c.textAlign = 'left';
-  const num = (x, y, midi, size, color) => {                      // 簡譜數字，高低八度用點表示
+  const num = (x, y, midi, size, color) => {
     const [d, oct] = JIANPU[midi]; c.fillStyle = color; c.font = `bold ${size}px ${LESSON_FONT}`; c.textAlign = 'center'; c.fillText(d, x, y);
-    if (oct) { c.beginPath(); c.arc(x, y + oct * -size * .6, Math.max(1.6, size * .075), 0, 7); c.fill(); }
+    if (oct) { c.beginPath(); c.arc(x, y + oct * -size * .6, Math.max(1.4, size * .075), 0, 7); c.fill(); }
     c.textAlign = 'left';
   };
   const text = (t, x, y, size, color, bold) => { c.fillStyle = color; c.font = `${bold ? 'bold ' : ''}${size}px ${LESSON_FONT}`; c.fillText(t, x, y); };
-  const name = m => NOTES.find(n => n[1] === m)[0], ink = '#2a2520', red = '#a8261c';
-  // 目前正在響的音
+  const name = m => NOTES.find(n => n[1] === m)[0];
+  const panel = (px, py, pw, ph) => { c.fillStyle = 'rgba(247,241,228,.93)'; c.fillRect(px, py, pw, ph); c.strokeStyle = 'rgba(42,37,32,.55)'; c.lineWidth = 1.5; c.strokeRect(px, py, pw, ph); };
+  if (compact) {                                                 // 手機預設：只佔畫下方保留帶，不蓋住山水
+    const pw = Math.min(W - 12, r.w + 8), ph = LESSON_STRIP - 8, px = (W - pw) / 2, py = H - barH - LESSON_STRIP + 4;
+    const btnW = 52, pad = 8;
+    panel(px, py, pw, ph);
+    let x = px + pad, y = py + 20;
+    if (now) {
+      text('旋律', x, y, 13, ink); num(x + 42, y, now.midi, 26, red); text(name(now.midi), x + 58, y, 18, ink, true);
+      x += 92;
+      for (const a of now.also) { text('和聲', x, y, 13, ink); num(x + 42, y, a.midi, 26, ink); text(name(a.midi), x + 58, y, 18, ink, true); text(INTERVALS[now.midi - a.midi][0], x + 86, y, 18, red, true); x += 170; }
+    } else text(scan ? '休止' : '按「聽畫」', x, y, 16, ink);
+    const top = py + 42, avail = pw - pad * 2 - btnW - 8, cw = avail / beats.length, rowX = px + pad;
+    beats.forEach((b, k) => {
+      const cx = rowX + cw * (k + .5);
+      if (k === cur) { c.fillStyle = 'rgba(168,38,28,.16)'; c.fillRect(cx - cw / 2, top - 11, cw, 24); }
+      num(cx, top, b.midi, 18, k === cur ? red : ink);
+    });
+    placeLessonBtn(px + pw - btnW - 6, py + ph - 32, btnW, 26, '展開');
+    c.restore(); return;
+  }
+  const u = slim ? Math.max(.7, Math.min(1, r.w / 900)) : Math.max(.8, Math.min(1.15, r.w / 1150)), pad = 12 * u;
+  const pw = Math.min(r.w - 16, (slim ? W - 16 : 700 * u)), ph = 212 * u;
+  const px = r.x + (r.w - pw) / 2, py = slim ? H - barH - ph - 4 : r.y + r.h - ph - 10 * u;
+  panel(px, py, pw, ph);
   let y = py + pad + 20 * u, x = px + pad;
   if (now) {
     text('旋律', x, y, 17 * u, ink); num(x + 66 * u, y, now.midi, 38 * u, red); text(name(now.midi), x + 90 * u, y, 24 * u, ink, true);
@@ -885,7 +941,6 @@ function drawLesson(c) {
       text(INTERVALS[now.midi - a.midi][0], hx + 130 * u, y, 24 * u, red, true); hx += 330 * u;
     }
   } else text(scan ? '休止' : '按「聽畫」，看每個音怎麼落在畫上', x, y, 21 * u, ink);
-  // 旋律與和聲：整句簡譜
   const labelW = 46 * u, cw = (pw - pad * 2 - labelW) / beats.length, top = py + pad + 46 * u;
   beats.forEach((b, k) => {
     const cx = px + pad + labelW + cw * (k + .5);
@@ -895,6 +950,8 @@ function drawLesson(c) {
   });
   text('旋律', px + pad, top + 15 * u, 15 * u, ink); text('和聲', px + pad, top + 46 * u, 15 * u, ink); text('音程', px + pad, top + 69 * u, 14 * u, ink);
   text(LESSON[0], px + pad, py + ph - 40 * u, 17.5 * u, ink); text(LESSON[1], px + pad, py + ph - 17 * u, 17.5 * u, ink);
+  if (slim) placeLessonBtn(px + pw - 56 * u - pad, py + pad, 56 * u, 26 * u, '收合');
+  else placeLessonBtn(0, 0, 0, 0, '展開');
   c.restore();
 }
 
@@ -953,7 +1010,8 @@ function renderSyllabus() {
 function toggleSyllabus(open = $('syl').hidden) {
   if (open && !picture?.example) return;
   $('syl').hidden = !open; if (!open) return;
-  const top = $('tools').offsetHeight + 20; $('syl').style.top = top + 'px'; $('syl').style.maxHeight = (H - top - $('bar').offsetHeight - 28) + 'px';
+  if (narrow()) { $('syl').style.top = '8px'; $('syl').style.bottom = '8px'; $('syl').style.maxHeight = 'none'; $('syl').style.height = 'auto'; }
+  else { const top = $('tools').offsetHeight + 20; $('syl').style.top = top + 'px'; $('syl').style.maxHeight = (H - top - $('bar').offsetHeight - 28) + 'px'; }
   renderSyllabus();
 }
 /* ---------- 聽畫 ---------- */
@@ -1080,6 +1138,7 @@ function resize() {
   for (const c of [canvas, paper, ink]) { c.width = W * dpr; c.height = H * dpr; c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
   if (ow && oh) for (const s of strokes) for (const p of s.points) { p.x *= W / ow; p.y *= H / oh; delete p.d; }
   grains.clear(); for (const s of strokes) s.spots = null; makePaper(); repaint(); scan = null; fitPicture();
+  if (running) syncChrome();
 }
 let prevT = performance.now();
 function frame(now) {
@@ -1129,7 +1188,7 @@ function frame(now) {
     leafPath(ctx, s.points[0], s.points[1], leafWidth(s)); ctx.fillStyle = `rgba(${INKS[s.ink].rgb},.3)`; ctx.fill();
   }
   if (scan) { const g = ctx.createLinearGradient(scan.x - 70, 0, scan.x, 0); g.addColorStop(0, 'rgba(168,38,28,0)'); g.addColorStop(1, 'rgba(168,38,28,.28)'); ctx.fillStyle = g; ctx.fillRect(scan.x - 70, 0, 70, H); }
-  { const on = !!picture?.example; if ($('bSyl').hidden === on) { $('bSyl').hidden = !on; if (!on) $('syl').hidden = true; fitPicture(); } }
+  { const on = !!picture?.example; if ($('bSyl').hidden === on) { $('bSyl').hidden = !on; if (!on) { $('syl').hidden = true; lessonOpen = false; $('bLesson').hidden = true; } fitPicture(); } }
   if (picture?.example) drawLesson(ctx);                    // 音樂課：簡譜、五聲名與音程
   for (const h of hands) {
     ctx.strokeStyle = 'rgba(60,45,35,.28)'; ctx.lineWidth = 3; ctx.beginPath();
@@ -1142,8 +1201,8 @@ function frame(now) {
   const fists = hands.filter(h => h.fistFrames >= 3).length;
   clearHold = fists === 2 && strokes.length ? clearHold + dt : 0;
   if (clearHold > 0) { ctx.beginPath(); ctx.arc(W / 2, H / 2, 46 * S, -1.57, -1.57 + 6.28 * Math.min(1, clearHold / 1.2)); ctx.strokeStyle = '#2a2520'; ctx.lineWidth = 7; ctx.stroke(); if (clearHold >= 1.2) { wash(); clearHold = 0; } }
-  if (running) $('info').textContent = now < noticeUntil ? notice : `${picture?.name ? picture.name + '　' : ''}${strokes.length} 筆　${video ? `手 ${hands.length}` : '拖曳作畫，滑過墨跡撥音'}`;
-  $('bPlay').textContent = scan ? '■ 停止 (P)' : '♪ 聽畫 (P)';
+  if (running) $('info').textContent = now < noticeUntil ? notice : `${picture?.name ? picture.name + '　' : ''}${strokes.length} 筆` + (narrow() ? '' : `　${video ? `手 ${hands.length}` : '拖曳作畫，滑過墨跡撥音'}`);
+  $('bPlay').textContent = scan ? (narrow() ? '■ 停止' : '■ 停止 (P)') : (narrow() ? '♪ 聽畫' : '♪ 聽畫 (P)');
 }
 
 /* ---------- 介面 ---------- */
@@ -1155,22 +1214,24 @@ function setTool(id) { releasePens(); tool = id; document.querySelectorAll('[dat
 function setSize(v) { size = Math.round(Math.max(.1, Math.min(3, v)) * 100) / 100; $('size').value = size; $('dot').textContent = String(size); }
 $('wet').oninput = e => { wetness = +e.target.value; $('wetDot').textContent = wetness.toFixed(1); };
 $('wet').onchange = e => e.target.blur();
-function cycleTimbre() { timbre = (timbre + 1) % TIMBRES.length; $('bTone').textContent = `音色：${TIMBRES[timbre]} (H)`; if (running) play({ x:W / 2, y:H / 2 }, .6); }
-function cyclePaper() { paperKind = (paperKind + 1) % PAPERS.length; $('bPaper').textContent = `紙：${PAPERS[paperKind]} (G)`; makePaper(); }
+function cycleTimbre() { timbre = (timbre + 1) % TIMBRES.length; $('bTone').textContent = narrow() ? TIMBRES[timbre] : `音色：${TIMBRES[timbre]} (H)`; if (running) play({ x:W / 2, y:H / 2 }, .6); }
+function cyclePaper() { paperKind = (paperKind + 1) % PAPERS.length; $('bPaper').textContent = narrow() ? PAPERS[paperKind] : `紙：${PAPERS[paperKind]} (G)`; makePaper(); }
 $('bPaper').onclick = e => { cyclePaper(); e.currentTarget.blur(); };
 $('bTone').onclick = e => { initAudio(); cycleTimbre(); e.currentTarget.blur(); };
 $('size').oninput = e => setSize(+e.target.value);
 $('size').onchange = e => e.target.blur();
 document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { setTool(b.dataset.tool); b.blur(); });
-function enter() { running = true; $('start').style.display = 'none'; $('bar').style.display = $('tools').style.display = 'flex'; }
+function syncChrome() { if (!$('bPaper')) return; $('bPaper').textContent = narrow() ? PAPERS[paperKind] : `紙：${PAPERS[paperKind]} (G)`; $('bTone').textContent = narrow() ? TIMBRES[timbre] : `音色：${TIMBRES[timbre]} (H)`; $('bPace').textContent = (narrow() ? '' : '速度：') + PACES[pace][0]; }
+function enter() { running = true; $('start').style.display = 'none'; $('bar').style.display = $('tools').style.display = 'flex'; syncChrome(); }
 const pickImage = () => { initAudio(); $('file').value = ''; $('file').click(); };
 $('file').onchange = e => loadImage(e.target.files[0]);
 $('goImage').onclick = $('bImage').onclick = e => { e.currentTarget.blur(); pickImage(); };
 $('bRemove').onclick = removeImage;
 $('bSyl').onclick = e => { toggleSyllabus(); e.currentTarget.blur(); };
-addEventListener('keydown', e => { if (e.key === 'Escape') toggleSyllabus(false); });
+$('bLesson').onclick = e => { lessonOpen = !lessonOpen; e.currentTarget.blur(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('syl').hidden) toggleSyllabus(false); else if (lessonOpen) lessonOpen = false; } });
 $('goExample').onclick = $('bExample').onclick = e => { e.currentTarget.blur(); initAudio(); loadExample(); };
-$('bPace').onclick = e => { pace = (pace + 1) % PACES.length; e.currentTarget.textContent = '速度：' + PACES[pace][0]; e.currentTarget.blur(); };
+$('bPace').onclick = e => { pace = (pace + 1) % PACES.length; e.currentTarget.textContent = (narrow() ? '' : '速度：') + PACES[pace][0]; e.currentTarget.blur(); };
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); initAudio(); loadImage(e.dataTransfer.files[0]); });
 const actions = { h:() => cycleTimbre(), g:cyclePaper, o:pickImage, y:() => { initAudio(); loadExample(); }, ...Object.fromEntries(INKS.map((_, i) => [i + 1, () => setInk(i)])),
